@@ -34,3 +34,8 @@ jobs:
             malickteuw/jamm-ak-xeewal-backend:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Deploy to Marakhib-server
+        run: |
+          curl --fail --request GET "${{ secrets.MARAKHIB_WEBHOOK }}" \
+            --header "Authorization: Bearer ${{ secrets.MARAKHIB_TOKEN }}"

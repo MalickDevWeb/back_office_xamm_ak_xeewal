@@ -1,4 +1,5 @@
 export const runtime = 'nodejs';
+import { withLoginRateLimit } from '@/core/security/login-rate-limit';
 import { NextResponse } from 'next/server';
 import { config as envConfig } from '@/core/lib/env';
 import { prisma } from '../../../../../core/lib/prisma';
@@ -6,7 +7,7 @@ import { validateInput, validationErrorResponse, SuperAdminTerrainLoginSchema } 
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   try {
     const data = await req.json();
     const validation = validateInput(SuperAdminTerrainLoginSchema, data);
@@ -38,7 +39,7 @@ export async function POST(req: Request) {
     const token = jwt.sign(
       { id: admin.id, role: 'SUPER_ADMIN_TERRAIN' },
       envConfig.jwtSecret,
-      { expiresIn: '30d' }
+      { expiresIn: '7d' }
     );
 
     return NextResponse.json({
@@ -57,3 +58,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, message: 'Erreur lors de la connexion' }, { status: 500 });
   }
 }
+
+export const POST = withLoginRateLimit('super-admin-terrain', handlePost);

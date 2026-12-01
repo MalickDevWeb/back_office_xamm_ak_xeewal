@@ -1,16 +1,31 @@
 import { NextResponse } from 'next/server';
+import { timingSafeEqual } from 'crypto';
 import { NotificationProcessor } from '@/features/notifications/workers/notification-processor';
 
-// Ce token devrait être vérifié en prod (ex: Vercel CRON_SECRET)
-const CRON_SECRET = process.env.CRON_SECRET || 'secret-cron-key-for-dev';
+export const runtime = 'nodejs';
+
+function isValidCronToken(token: string | null | undefined, secret: string): boolean {
+  if (!token) return false;
+  const a = Buffer.from(token);
+  const b = Buffer.from(secret);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const token = searchParams.get('token') || request.headers.get('Authorization')?.replace('Bearer ', '');
+    // Pas de valeur par défaut : sans CRON_SECRET configuré, le cron est désactivé
+    const CRON_SECRET = process.env.CRON_SECRET?.trim();
+    if (!CRON_SECRET || CRON_SECRET.length < 16) {
+      return NextResponse.json(
+        { success: false, message: 'Cron désactivé : CRON_SECRET non configuré (16 caractères minimum)' },
+        { status: 503 }
+      );
+    }
 
-    // Sécurisation basique pour éviter un abus public
-    if (token !== CRON_SECRET) {
+    const { searchParams } = new URL(request.url);
+    const token = request.headers.get('Authorization')?.replace('Bearer ', '') || searchParams.get('token');
+
+    if (!isValidCronToken(token, CRON_SECRET)) {
       return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
     }
 

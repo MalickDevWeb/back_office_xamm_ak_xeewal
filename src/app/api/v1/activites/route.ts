@@ -5,7 +5,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '../../../../core/lib/prisma';
 import { requirePermission } from '../../../../core/security/permission.guard';
 
-export const GET = requirePermission('activities.read', async () => {
+// Lecture publique : contenu affiché sur le site (les écritures restent réservées aux admins)
+export const GET = async () => {
   try {
     const activites = await prisma.activite.findMany({ orderBy: { date: 'desc' } });
     return NextResponse.json({ success: true, data: activites, total: activites.length });
@@ -13,7 +14,7 @@ export const GET = requirePermission('activities.read', async () => {
     console.error('GET /activites error:', error);
     return NextResponse.json({ success: false, message: "Erreur base de données", error: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
-});
+};
 
 export const POST = requirePermission('activities.create', async (req: Request) => {
   try {

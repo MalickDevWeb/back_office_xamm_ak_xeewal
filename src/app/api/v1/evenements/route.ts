@@ -4,7 +4,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '../../../../core/lib/prisma';
 import { requirePermission } from '../../../../core/security/permission.guard';
 
-export const GET = requirePermission('events.read', async (req: Request) => {
+// Lecture publique : contenu affiché sur le site (les écritures restent réservées aux admins)
+export const GET = async (req: Request) => {
   try {
     const url = new URL(req.url);
     const searchParams = url.searchParams;
@@ -39,7 +40,7 @@ export const GET = requirePermission('events.read', async (req: Request) => {
     console.error('GET /evenements error:', error);
     return NextResponse.json({ success: false, message: "Erreur base de données" }, { status: 500 });
   }
-});
+};
 
 export const POST = requirePermission('events.create', async (req: Request) => {
   try {

@@ -53,6 +53,11 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/prisma ./prisma
 
+# Dossier de données persistantes (compteurs anti brute-force des connexions).
+# Monter un volume dessus pour qu'ils survivent aussi aux redéploiements :
+#   -v jamm-backend-data:/app/data
+RUN mkdir -p /app/data && chown nextjs:nodejs /app/data
+
 # Changer vers l'utilisateur non-root
 USER nextjs
 

@@ -6,7 +6,8 @@ import { requirePermission } from '../../../../core/security/permission.guard';
 
 
 
-export const GET = requirePermission('sondages.read', async () => {
+// Lecture publique : contenu affiché sur le site (les écritures restent réservées aux admins)
+export const GET = async () => {
   try {
     const sondages = await prisma.sondage.findMany({
       include: { options: true },
@@ -16,7 +17,7 @@ export const GET = requirePermission('sondages.read', async () => {
   } catch (error) {
     return NextResponse.json({ success: false, message: "Erreur base de données" }, { status: 500 });
   }
-});
+};
 
 export const POST = requirePermission('sondages.create', async (req: Request) => {
   try {

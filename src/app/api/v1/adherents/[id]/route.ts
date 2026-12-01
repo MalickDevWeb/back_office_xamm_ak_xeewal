@@ -3,8 +3,10 @@ import { NextResponse } from 'next/server';
 import { prisma } from '../../../../../core/lib/prisma';
 import { withAuth } from '../../../../../core/middlewares/authGuard';
 import { requirePermission } from '../../../../../core/security/permission.guard';
+import { getRequestIdentity } from '@/core/security/request-identity';
 
-export const GET = requirePermission('members.read', async (req: Request, { params }: { params: { id: string } }) => {
+// Fiche complète : réservée aux admins ayant la permission members.read
+const getFullAdherent = requirePermission('members.read', async (req: Request, { params }: { params: { id: string } }) => {
   try {
     const adherent = await (prisma.adherent as any).findUnique({
       where: { id: params.id }
@@ -17,6 +19,27 @@ export const GET = requirePermission('members.read', async (req: Request, { para
     return NextResponse.json({ success: false, message: "Erreur serveur" }, { status: 500 });
   }
 });
+
+export const GET = async (req: Request, ctx: { params: { id: string } }) => {
+  if (getRequestIdentity(req).isAdmin) {
+    return getFullAdherent(req, ctx);
+  }
+
+  // Vue publique (page de vérification de la carte de membre, QR code) :
+  // uniquement les informations imprimées sur la carte, jamais téléphone ni pièces d'identité
+  try {
+    const adherent = await prisma.adherent.findUnique({
+      where: { id: ctx.params.id },
+      select: { id: true, prenom: true, nom: true, quartier: true, statut: true },
+    });
+    if (!adherent) {
+      return NextResponse.json({ success: false, message: "Non trouvé" }, { status: 404 });
+    }
+    return NextResponse.json({ success: true, data: adherent });
+  } catch (error) {
+    return NextResponse.json({ success: false, message: "Erreur serveur" }, { status: 500 });
+  }
+};
 
 export const PUT = requirePermission('members.update', async (req: Request, { params }: { params: { id: string } }) => {
   // Optionnel: Vous pouvez décommenter withAuth pour protéger explicitement au niveau Node 

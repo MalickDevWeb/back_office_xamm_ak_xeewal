@@ -1,4 +1,5 @@
 export const runtime = 'nodejs';
+import { withLoginRateLimit } from '@/core/security/login-rate-limit';
 import { NextResponse } from 'next/server';
 import { config as envConfig } from '@/core/lib/env';
 import { prisma } from '../../../../../core/lib/prisma';
@@ -6,7 +7,7 @@ import { validateInput, validationErrorResponse, AgentTerrainLoginSchema } from 
 import bcrypt from 'bcryptjs';
 import { sign, SignOptions } from 'jsonwebtoken';
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   try {
     const data = await req.json();
     const validation = validateInput(AgentTerrainLoginSchema, data);
@@ -70,3 +71,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, message: 'Erreur serveur' }, { status: 500 });
   }
 }
+
+export const POST = withLoginRateLimit('agents-terrain', handlePost);
