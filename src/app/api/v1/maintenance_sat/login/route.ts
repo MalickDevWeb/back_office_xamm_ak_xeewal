@@ -1,11 +1,12 @@
 export const runtime = 'nodejs';
+import { withLoginRateLimit } from '@/core/security/login-rate-limit';
 import { NextResponse } from 'next/server';
 import { config as envConfig } from '@/core/lib/env';
 import { sign } from 'jsonwebtoken';
 import { prisma } from '../../../../../core/lib/prisma';
 import bcrypt from 'bcryptjs';
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   try {
     const { email, password } = await req.json();
 
@@ -33,3 +34,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, message: 'Error' }, { status: 500 });
   }
 }
+
+export const POST = withLoginRateLimit('maintenance_sat', handlePost);

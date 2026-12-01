@@ -3,10 +3,12 @@ import { validateInput, validationErrorResponse, AdherentSchema } from '../../..
 import { NextResponse } from 'next/server';
 import { config as envConfig } from '@/core/lib/env';
 import { prisma } from '../../../../core/lib/prisma';
-import { sign } from 'jsonwebtoken';
+import { signCitizenToken } from '@/core/security/citizen-token';
+import { getRequestIdentity } from '@/core/security/request-identity';
 import { requirePermission } from '../../../../core/security/permission.guard';
 
-export const GET = requirePermission('members.read', async (req: Request) => {
+// Liste des adhérents : admins ayant la permission members.read, et super-admins terrain
+const listAdherents = async (req: Request) => {
   try {
     const url = new URL(req.url);
     const searchParams = url.searchParams;
@@ -125,9 +127,10 @@ export const GET = requirePermission('members.read', async (req: Request) => {
     console.error('GET /adherents error:', error);
     return NextResponse.json({ success: false, message: "Erreur base de données" }, { status: 500 });
   }
-});
+};
 
-export const POST = requirePermission('members.create', async (req: Request) => {
+// Adhésion publique (formulaire « Adhérer » du site) : pas de compte requis
+export const POST = async (req: Request) => {
   try {
     const data = await req.json();
     const validation = validateInput(AdherentSchema, data);
@@ -163,17 +166,8 @@ export const POST = requirePermission('members.create', async (req: Request) => 
 
     const newAdherent = await prisma.adherent.create({ data: payload });
 
-    // Générer un token citoyen permanent (sans expiration)
-    const secret = envConfig.jwtSecret;
-    const citizenToken = sign(
-      { 
-        id: newAdherent.id, 
-        role: 'CITIZEN',
-        telephone: newAdherent.telephone
-      },
-      secret
-      // Pas d'expiresIn → token permanent
-    );
+    // Token citoyen (expire après 180 jours, renouvelé via GET /citoyen/me)
+    const citizenToken = signCitizenToken(newAdherent);
 
     return NextResponse.json({ 
       success: true, 
@@ -184,5 +178,13 @@ export const POST = requirePermission('members.create', async (req: Request) => 
     console.error('POST /adherents error:', error);
     return NextResponse.json({ success: false, message: "Erreur lors de la création", error: error.message }, { status: 500 });
   }
-});
+};
 
+const listAdherentsAsAdmin = requirePermission('members.read', listAdherents);
+
+export const GET = async (req: Request) => {
+  if (getRequestIdentity(req).role === 'SUPER_ADMIN_TERRAIN') {
+    return listAdherents(req);
+  }
+  return listAdherentsAsAdmin(req);
+};

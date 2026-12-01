@@ -2,6 +2,7 @@ export const runtime = 'nodejs';
 import { NextResponse } from 'next/server';
 import { config as envConfig } from '@/core/lib/env';
 import { verify } from 'jsonwebtoken';
+import { signCitizenToken } from '@/core/security/citizen-token';
 import { prisma } from '../../../../../core/lib/prisma';
 
 export async function GET(req: Request) {
@@ -39,7 +40,8 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, message: 'Adhérent introuvable' }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, data: adherent });
+    // Expiration glissante : on renvoie un token neuf (remplace aussi les anciens tokens sans expiration)
+    return NextResponse.json({ success: true, data: adherent, token: signCitizenToken(adherent) });
   } catch (error) {
     return NextResponse.json({ success: false, message: 'Token invalide ou expiré' }, { status: 401 });
   }

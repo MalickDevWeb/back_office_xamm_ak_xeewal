@@ -1,6 +1,7 @@
 export const runtime = 'nodejs';
 export const maxDuration = 300; // 5 minutes (Vercel Pro)
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'crypto';
 import { config as envConfig } from '@/core/lib/env';
 import { v2 as cloudinary } from 'cloudinary';
 
@@ -10,59 +11,57 @@ cloudinary.config({
   api_secret: envConfig.cloudinaryApiSecret,
 });
 
-const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 Mo
-const CHUNK_SIZE = 6 * 1024 * 1024; // 6 Mo par chunk
+/**
+ * Upload public (sans compte) : utilisé uniquement par les formulaires publics
+ * (adhésion, déclaration de besoin, adhésion terrain) qui n'envoient que des photos.
+ * On n'accepte donc que des images, avec une taille limitée.
+ */
+const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 Mo
+const ALLOWED_IMAGE_TYPES = [
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+];
 
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
-    const file = formData.get('file') as File;
+    const file = formData.get('file');
 
-    if (!file) {
+    if (!file || typeof file === 'string') {
       return NextResponse.json({ success: false, message: 'Aucun fichier fourni' }, { status: 400 });
     }
 
-    if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json({ success: false, message: 'Fichier trop volumineux (max 100 Mo).' }, { status: 400 });
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type.toLowerCase())) {
+      return NextResponse.json(
+        { success: false, message: 'Type de fichier non autorisé. Seules les images (JPG, PNG, WEBP, GIF, HEIC) sont acceptées.' },
+        { status: 415 }
+      );
     }
 
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-    const timestamp = Date.now();
+    if (file.size > MAX_FILE_SIZE) {
+      return NextResponse.json({ success: false, message: 'Fichier trop volumineux (max 15 Mo).' }, { status: 413 });
+    }
 
-    const isVideo = file.type.startsWith('video/');
-    const useChunked = file.size > 20 * 1024 * 1024; // > 20 Mo
+    const buffer = Buffer.from(await file.arrayBuffer());
 
+    // resource_type 'image' : Cloudinary rejette tout fichier qui n'est pas réellement une image
     const result = await new Promise<any>((resolve, reject) => {
-      if (useChunked) {
-        // Chunked upload pour gros fichiers (plus fiable, reprise sur erreur)
-        const stream = cloudinary.uploader.upload_chunked_stream(
-          {
-            resource_type: isVideo ? 'video' : 'auto',
-            public_id: `public_${timestamp}`,
-            tags: ['public', 'signalement'],
-            chunk_size: CHUNK_SIZE,
-          },
-          (error, result) => {
-            if (error) reject(error);
-            else resolve(result);
-          }
-        );
-        stream.end(buffer);
-      } else {
-        // Upload standard pour petits fichiers
-        cloudinary.uploader.upload_stream(
-          {
-            resource_type: isVideo ? 'video' : 'auto',
-            public_id: `public_${timestamp}`,
-            tags: ['public', 'signalement'],
-          },
-          (error, result) => {
-            if (error) reject(error);
-            else resolve(result);
-          }
-        ).end(buffer);
-      }
+      cloudinary.uploader.upload_stream(
+        {
+          resource_type: 'image',
+          public_id: `public_${Date.now()}_${randomUUID().slice(0, 8)}`,
+          tags: ['public', 'signalement'],
+        },
+        (error, result) => {
+          if (error) reject(error);
+          else resolve(result);
+        }
+      ).end(buffer);
     });
 
     return NextResponse.json({
@@ -74,6 +73,6 @@ export async function POST(req: NextRequest) {
 
   } catch (error: any) {
     console.error("Erreur d'upload public:", error);
-    return NextResponse.json({ success: false, message: 'Erreur serveur', error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: "Erreur lors de l'envoi du fichier" }, { status: 500 });
   }
 }

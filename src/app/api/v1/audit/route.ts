@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/core/lib/prisma';
 import { getCorsHeaders } from '@/core/lib/cors';
 import { AuditService } from '@/features/finance/services/audit.service';
+import { getRequestIdentity } from '@/core/security/request-identity';
 
 export async function OPTIONS(req: NextRequest) {
   return new NextResponse(null, { status: 204, headers: getCorsHeaders(req) });
@@ -110,11 +111,13 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const ip = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || '127.0.0.1';
 
+    // L'auteur est celui du token vérifié (posé par le middleware), jamais celui déclaré dans le corps
+    const me = getRequestIdentity(request);
     const log = await AuditService.log({
       organizationId: body.organizationId,
-      actorId: body.actorId,
-      actorName: body.actorName,
-      actorEmail: body.actorEmail,
+      actorId: me.id || body.actorId,
+      actorName: me.id ? undefined : body.actorName,
+      actorEmail: me.id ? undefined : body.actorEmail,
       action: body.action,
       category: body.category,
       severity: body.severity,

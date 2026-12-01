@@ -4,7 +4,7 @@ import { config as envConfig } from '@/core/lib/env';
 import { prisma } from '../../../../../core/lib/prisma';
 import { validateInput, validationErrorResponse, AdherentSchema } from '../../../../../core/lib/validation';
 import { verify } from 'jsonwebtoken';
-import { sign } from 'jsonwebtoken';
+import { signCitizenToken } from '@/core/security/citizen-token';
 
 // POST: Inscrire un citoyen via agent terrain (authentifié)
 export async function POST(req: Request) {
@@ -93,11 +93,8 @@ export async function POST(req: Request) {
       })
     ]);
 
-    // Générer un token citoyen
-    const citizenToken = sign(
-      { id: newAdherent.id, role: 'CITIZEN', telephone: newAdherent.telephone },
-      secret
-    );
+    // Token citoyen (expire après 180 jours, renouvelé via GET /citoyen/me)
+    const citizenToken = signCitizenToken(newAdherent);
 
     // Récupérer les points mis à jour
     const updatedAgent = await prisma.agentTerrain.findUnique({

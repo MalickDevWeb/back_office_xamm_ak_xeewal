@@ -8,10 +8,11 @@ import { RbacService } from './rbac.service';
 export function requirePermission(permission: string, handler: Function) {
   return async (request: Request, ...args: any[]) => {
     try {
-      let userId = request.headers.get('x-user-id');
+      // L'identité vient UNIQUEMENT du token vérifié, jamais d'un en-tête envoyé par le client
+      let userId: string | null = null;
       const organizationId = request.headers.get('x-organization-id') || 'DEFAULT_ORG';
 
-      if (!userId) {
+      {
         const authHeader = request.headers.get('authorization');
         if (authHeader && authHeader.startsWith('Bearer ')) {
           const token = authHeader.split(' ')[1];

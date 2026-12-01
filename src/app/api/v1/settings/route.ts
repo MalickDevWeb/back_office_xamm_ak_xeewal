@@ -6,11 +6,19 @@ import { prisma } from '../../../../core/lib/prisma';
 import { validateInput, validationErrorResponse, SettingsSchema } from '../../../../core/lib/validation';
 import { requirePermission } from '../../../../core/security/permission.guard';
 
-export const GET = requirePermission('settings.read', async () => {
+/**
+ * Clés qui ne doivent jamais être stockées ni renvoyées : ces paramètres sont lus
+ * par le site public. (Un ancien bug enregistrait le champ « currentPassword ».)
+ */
+const isSensitiveKey = (key: string) =>
+  key.startsWith('SECRET_') || /password|passwd|secret|token|api_?key|private/i.test(key);
+
+// Lecture publique : le site affiche ces paramètres (coordonnées, réseaux sociaux, mode maintenance)
+export const GET = async () => {
   try {
     const settings = await prisma.settings.findMany();
     const data = settings.reduce((acc: any, curr) => {
-      if (!curr.key.startsWith('SECRET_')) {
+      if (!isSensitiveKey(curr.key)) {
         acc[curr.key] = curr.value;
       }
       return acc;
@@ -21,7 +29,7 @@ export const GET = requirePermission('settings.read', async () => {
     console.error('GET /settings error:', error);
     return NextResponse.json({ success: false, message: "Erreur base de données", error: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
-});
+};
 
 export const POST = requirePermission('settings.update', async (req: Request) => {
   try {
@@ -30,7 +38,7 @@ export const POST = requirePermission('settings.update', async (req: Request) =>
     if (!validation.success) {
       return validationErrorResponse(validation.error);
     }
-    const keys = Object.keys(body);
+    const keys = Object.keys(body).filter((key) => !isSensitiveKey(key));
 
     for (const key of keys) {
       await prisma.settings.upsert({
