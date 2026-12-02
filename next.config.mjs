@@ -3,6 +3,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // CORS is handled entirely by middleware.ts (dynamic origin support)
+  experimental: {
+    // Active src/instrumentation.ts (planificateur interne des notifications)
+    instrumentationHook: true,
+  },
 };
 
 // Sentry désactivé temporairement — réactiver en décommentant withSentryConfig

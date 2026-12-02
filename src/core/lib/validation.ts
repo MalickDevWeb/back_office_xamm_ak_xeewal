@@ -20,7 +20,7 @@ export const AdherentSchema = z.object({
   disponibilite: z.string().max(100).optional().nullable(),
   carteRectoUrl: z.string().url().optional().nullable(),
   carteVersoUrl: z.string().url().optional().nullable(),
-  statut: z.enum(['NOUVEAU', 'ACTIF', 'SUSPENDU']).optional(),
+  statut: z.enum(['NOUVEAU', 'ACTIF', 'SUSPENDU', 'EN ATTENTE']).optional(),
   poleId: z.string().optional().nullable(),
   centreVote: z.string().max(200).optional().nullable(),
   bureauVote: z.string().max(200).optional().nullable(),

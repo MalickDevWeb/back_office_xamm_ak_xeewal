@@ -6,8 +6,10 @@
 export const NON_ADMIN_ROLES = ['CITIZEN', 'AGENT_TERRAIN', 'SUPER_ADMIN_TERRAIN'];
 
 export function getRequestIdentity(request: Request) {
-  const id = request.headers.get('x-user-id');
-  const role = request.headers.get('x-user-role') || '';
+  const headers = (request as any)?.headers;
+  const read = (name: string): string | null => (typeof headers?.get === 'function' ? headers.get(name) : null);
+  const id = read('x-user-id');
+  const role = read('x-user-role') || '';
   return {
     id,
     role,

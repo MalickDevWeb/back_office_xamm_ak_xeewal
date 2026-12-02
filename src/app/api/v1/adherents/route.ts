@@ -5,6 +5,7 @@ import { config as envConfig } from '@/core/lib/env';
 import { prisma } from '../../../../core/lib/prisma';
 import { signCitizenToken } from '@/core/security/citizen-token';
 import { getRequestIdentity } from '@/core/security/request-identity';
+import { RbacService } from '@/core/security/rbac.service';
 import { requirePermission } from '../../../../core/security/permission.guard';
 
 // Liste des adhérents : admins ayant la permission members.read, et super-admins terrain
@@ -150,9 +151,16 @@ export const POST = async (req: Request) => {
       disponibilite: data.disponibilite || null,
       carteRectoUrl: data.carteRectoUrl || data.recto || null,
       carteVersoUrl: data.carteVersoUrl || data.verso || null,
-      statut: data.statut || 'NOUVEAU',
+      statut: 'NOUVEAU',
       poleId: data.poleId || null
     };
+
+    // Seul un admin ayant le droit members.create peut fixer le statut à la création.
+    // Un visiteur (formulaire public) est toujours enregistré « NOUVEAU » : il doit être validé.
+    const me = getRequestIdentity(req);
+    if (data.statut && me.isAdmin && me.id && (await RbacService.can(me.id, 'members.create'))) {
+      payload.statut = data.statut;
+    }
 
     const existing = await prisma.adherent.findFirst({
       where: { telephone: payload.telephone }

@@ -1,46 +1,59 @@
+export const runtime = 'nodejs';
 import { NextResponse } from 'next/server';
-import { PaymentProviderAdminService } from '@/features/finance/services/payment-provider-admin.service';
+import { requirePermission } from '@/core/security/permission.guard';
+import { getRequestIdentity } from '@/core/security/request-identity';
+import { NotificationConfigService, isNotificationProvider } from '@/features/notifications/services/notification-config.service';
+import { AuditService } from '@/features/finance/services/audit.service';
 
-const DEFAULT_ORG_ID = 'DEFAULT_ORG';
+/**
+ * Fournisseurs d'envoi des notifications (SMTP, SMS, WhatsApp) — page « API & Providers ».
+ * (Les fournisseurs de PAIEMENT ont leur propre route : /api/v1/admin/payment-providers.)
+ */
 
-// GET: Récupère la liste des providers configurés (sans les clés sensibles pour des raisons de sécurité)
-export async function GET(request: Request) {
+// GET : configuration de chaque fournisseur, SANS les secrets (seulement « enregistré : oui/non »)
+async function handleGET() {
   try {
-    const organizationId = request.headers.get('x-organization-id') || DEFAULT_ORG_ID;
-    const providers = await PaymentProviderAdminService.listProviders(organizationId);
-    return NextResponse.json({ success: true, data: providers });
+    const data = await NotificationConfigService.list();
+    return NextResponse.json({ success: true, data });
   } catch (error: any) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    console.error('GET /settings/providers error:', error);
+    return NextResponse.json({ success: false, message: 'Erreur lors du chargement des fournisseurs' }, { status: 500 });
   }
 }
 
-// POST: Ajouter ou Mettre à jour une configuration de provider
-export async function POST(request: Request) {
+// POST : { provider, isActive?, config } — un secret laissé vide conserve la valeur enregistrée
+async function handlePOST(request: Request) {
   try {
-    const body = await request.json();
-    const organizationId = request.headers.get('x-organization-id') || DEFAULT_ORG_ID;
-    const { provider, credentials, config, webhookSecret, mode } = body;
-
-    if (!provider) {
-      return NextResponse.json({ success: false, message: 'Le provider est requis' }, { status: 400 });
+    const body = await request.json().catch(() => ({}));
+    const { provider, config } = body || {};
+    if (!isNotificationProvider(provider)) {
+      return NextResponse.json(
+        { success: false, message: 'Fournisseur invalide (SMTP, MOCK_SMS, ORANGE_SMS, CUSTOM_SMS ou WHATSAPP)' },
+        { status: 400 }
+      );
     }
+    const isActive = body.isActive !== false;
+    const me = getRequestIdentity(request);
+    const result = await NotificationConfigService.save(provider, config || {}, isActive, me.id);
+    if (!result.ok) return NextResponse.json({ success: false, message: result.message }, { status: 400 });
 
-    const creds = credentials || config;
-    const updated = await PaymentProviderAdminService.configureProvider(
-      organizationId,
-      provider,
-      creds,
-      webhookSecret,
-      mode
-    );
+    await AuditService.log({
+      actorId: me.id || 'Admin',
+      action: 'NOTIFICATION_PROVIDER_CONFIGURED',
+      category: 'SECURITY',
+      severity: 'HIGH',
+      entityType: 'ExternalService',
+      entityId: provider,
+      metadata: { provider, isActive },
+    }).catch(() => null);
 
-    return NextResponse.json({ 
-      success: true, 
-      message: 'Configuration sauvegardée avec succès',
-      data: updated 
-    });
+    return NextResponse.json({ success: true, message: 'Configuration enregistrée et chiffrée' });
   } catch (error: any) {
-    console.error('Provider settings error:', error);
-    return NextResponse.json({ success: false, message: error?.message || 'Erreur de sauvegarde' }, { status: 500 });
+    console.error('POST /settings/providers error:', error);
+    return NextResponse.json({ success: false, message: "Erreur lors de l'enregistrement" }, { status: 500 });
   }
 }
+
+// Lecture = settings.read, modification = settings.update (comme la page Paramètres)
+export const GET = requirePermission('settings.read', handleGET);
+export const POST = requirePermission('settings.update', handlePOST);

@@ -1,76 +1,46 @@
-import { prisma } from '@/core/lib/prisma';
-import { CryptoUtil } from '@/core/utils/crypto.util';
 import { IEmailProvider, ISmsProvider, IPushProvider } from '@/core/interfaces/notification-providers.interface';
 import { SmtpProvider } from '../providers/email/smtp.provider';
 import { MockSmsProvider } from '../providers/sms/mock-sms.provider';
+import { OrangeSmsProvider } from '../providers/sms/orange-sms.provider';
+import { CustomSmsProvider } from '../providers/sms/custom-sms.provider';
+import { WhatsAppProvider } from '../providers/whatsapp/whatsapp.provider';
 import { PushService } from '../services/push.service';
+import { NotificationConfigService } from '../services/notification-config.service';
 
+/**
+ * Fabrique des fournisseurs d'envoi. La configuration est lue en base (table ExternalService)
+ * à chaque lot de notifications : une nouvelle clé saisie dans « API & Providers » est prise
+ * en compte immédiatement, sans redéploiement ni redémarrage.
+ */
 export class NotificationProviderFactory {
-  
-  /**
-   * Retourne le fournisseur d'email actif configuré en BDD
-   * Retourne null si aucun fournisseur n'est configuré
-   */
-  static async getEmailProvider(): Promise<IEmailProvider | null> {
-    const configRecord = await (prisma as any).providerConfiguration.findUnique({
-      where: { provider: 'SMTP' }
-    });
+  /** Fournisseur d'email (SMTP) actif, ou null s'il n'est pas configuré. */
+  static async getEmailProvider(): Promise<(IEmailProvider & { lastError?: string | null }) | null> {
+    const config = await NotificationConfigService.getActiveConfig('SMTP');
+    if (!config || !config.host) return null;
+    return new SmtpProvider(config as any);
+  }
 
-    if (!configRecord || !configRecord.isActive) {
-      return null;
-    }
-
-    try {
-      const configObjStr = typeof configRecord.config === 'string' ? configRecord.config : JSON.stringify(configRecord.config);
-      // Le json est stocké sous forme de string (qui est le résultat chiffré)
-      // Prisma stocke JsonValue, donc si on a stocké une string, on récupère une string (avec des guillemets potentiellement)
-      const cleanStr = configObjStr.replace(/^"|"$/g, '');
-      const config = CryptoUtil.decryptConfig(cleanStr);
-      
-      return new SmtpProvider(config);
-    } catch (e) {
-      console.error('[NotificationProviderFactory] Failed to instantiate SMTP Provider', e);
-      return null;
+  /** Fournisseur SMS actif (Orange, API personnalisée ou simulation), ou null s'il n'y en a aucun. */
+  static async getSmsProvider(): Promise<(ISmsProvider & { lastError?: string | null }) | null> {
+    const active = await NotificationConfigService.getActiveSmsProvider();
+    if (!active) return null;
+    switch (active.provider) {
+      case 'ORANGE_SMS': return new OrangeSmsProvider(active.config as any);
+      case 'CUSTOM_SMS': return new CustomSmsProvider(active.config as any);
+      case 'MOCK_SMS': return new MockSmsProvider(active.config);
+      default: return null;
     }
   }
 
-  /**
-   * Retourne le fournisseur SMS actif configuré en BDD
-   */
-  static async getSmsProvider(): Promise<ISmsProvider | null> {
-    const configRecord = await (prisma as any).providerConfiguration.findUnique({
-      where: { provider: 'ORANGE_SMS' } // ou MOCK_SMS, etc. On cherche SMS générique
-    });
-
-    // S'il y a une vraie config SMS, on pourrait instancier OrangeSmsProvider.
-    // Pour l'instant, on fallback sur le Mock si la config MOCK_SMS est présente ou on renvoie Mock par défaut si on veut
-    
-    // Check for MOCK config or fallback
-    const mockRecord = await (prisma as any).providerConfiguration.findUnique({
-      where: { provider: 'MOCK_SMS' }
-    });
-
-    if (mockRecord && mockRecord.isActive) {
-      try {
-        const configObjStr = typeof mockRecord.config === 'string' ? mockRecord.config : JSON.stringify(mockRecord.config);
-        const cleanStr = configObjStr.replace(/^"|"$/g, '');
-        const config = CryptoUtil.decryptConfig(cleanStr);
-        return new MockSmsProvider(config);
-      } catch (e) {
-        return new MockSmsProvider();
-      }
-    }
-    
-    // Fallback default mock
-    return new MockSmsProvider();
+  /** Fournisseur WhatsApp Cloud API actif, ou null. */
+  static async getWhatsAppProvider(): Promise<WhatsAppProvider | null> {
+    const config = await NotificationConfigService.getActiveConfig('WHATSAPP');
+    if (!config) return null;
+    return new WhatsAppProvider(config as any);
   }
 
-  /**
-   * Retourne le fournisseur Web Push actif (actuellement PushService)
-   */
+  /** Fournisseur Web Push (clés VAPID lues dans l'environnement). */
   static async getPushProvider(): Promise<IPushProvider> {
-    // Le PushService actuel lit depuis process.env. 
-    // Idéalement, il lirait de la config VAPID en BDD, mais on garde le PushService existant pour l'instant.
     return new PushService();
   }
 }

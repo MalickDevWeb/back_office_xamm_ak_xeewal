@@ -2,7 +2,14 @@ import { NextRequest } from 'next/server';
 import { prisma } from '../src/core/lib/prisma';
 import { AuditService } from '../src/features/finance/services/audit.service';
 import { splitFullName, resolveAdminActorFromRequest } from '../src/core/lib/auth-actor';
-import { GET } from '../src/app/api/v1/audit/route';
+import { GET as guardedGET } from '../src/app/api/v1/audit/route';
+import { sign } from 'jsonwebtoken';
+
+// La route est protégée (permission settings.read) : on l'appelle comme un admin authentifié
+const GET = guardedGET as any;
+const authed = (url: string) => new NextRequest(url, {
+  headers: { authorization: `Bearer ${sign({ id: 'test-auditor', role: 'ADMIN', permissions: ['*'] }, process.env.JWT_SECRET as string)}` },
+});
 
 describe('Module Audit & Traçabilité des Actions Dangereuses & Financières', () => {
   let testAdminUser: any;
@@ -152,7 +159,7 @@ describe('Module Audit & Traçabilité des Actions Dangereuses & Financières', 
 
   describe('4. Endpoint API HTTP (GET /api/v1/audit)', () => {
     it('devrait retourner les logs avec pagination et calcul des statistiques', async () => {
-      const req = new NextRequest('http://localhost:3001/api/v1/audit?limit=5&page=1');
+      const req = authed('http://localhost:3001/api/v1/audit?limit=5&page=1');
       const res = await GET(req);
       expect(res.status).toBe(200);
 
@@ -168,7 +175,7 @@ describe('Module Audit & Traçabilité des Actions Dangereuses & Financières', 
     });
 
     it('devrait filtrer efficacement par catégorie FINANCE', async () => {
-      const req = new NextRequest('http://localhost:3001/api/v1/audit?category=FINANCE&limit=10');
+      const req = authed('http://localhost:3001/api/v1/audit?category=FINANCE&limit=10');
       const res = await GET(req);
       expect(res.status).toBe(200);
 
@@ -180,7 +187,7 @@ describe('Module Audit & Traçabilité des Actions Dangereuses & Financières', 
     });
 
     it('devrait filtrer par niveau de gravité CRITICAL', async () => {
-      const req = new NextRequest('http://localhost:3001/api/v1/audit?severity=CRITICAL&limit=10');
+      const req = authed('http://localhost:3001/api/v1/audit?severity=CRITICAL&limit=10');
       const res = await GET(req);
       expect(res.status).toBe(200);
 
@@ -192,7 +199,7 @@ describe('Module Audit & Traçabilité des Actions Dangereuses & Financières', 
     });
 
     it('devrait permettre la recherche textuelle par prénom ou nom d\'auteur', async () => {
-      const req = new NextRequest('http://localhost:3001/api/v1/audit?search=Amadou');
+      const req = authed('http://localhost:3001/api/v1/audit?search=Amadou');
       const res = await GET(req);
       expect(res.status).toBe(200);
 

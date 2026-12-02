@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { NotificationService } from '@/features/notifications/services/notification.service';
+import { requirePermission } from '@/core/security/permission.guard';
 
 const notificationService = new NotificationService();
 const DEFAULT_ORG_ID = 'DEFAULT_ORG'; 
 
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const organizationId = searchParams.get('organizationId') || DEFAULT_ORG_ID;
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   try {
     const body = await request.json();
     const organizationId = body.organizationId || DEFAULT_ORG_ID;
@@ -36,7 +37,10 @@ export async function POST(request: Request) {
     }
 
     // Par défaut, on utilise le canal IN_APP pour le MVP si non précisé
-    const channels = body.channels || ['IN_APP'];
+    // Canaux autorisés uniquement (IN_APP toujours inclus)
+    const ALLOWED_CHANNELS = ['IN_APP', 'PUSH', 'EMAIL', 'SMS', 'WHATSAPP'];
+    const requested: string[] = Array.isArray(body.channels) ? body.channels.map((c: any) => String(c).toUpperCase()) : [];
+    const channels = Array.from(new Set(['IN_APP', ...requested.filter((c) => ALLOWED_CHANNELS.includes(c))]));
 
     const notification = await notificationService.createNotification(organizationId, {
       title: body.title,
@@ -59,3 +63,7 @@ export async function POST(request: Request) {
     );
   }
 }
+
+// Envoi de notifications (SMS / WhatsApp payants) : réservé aux admins habilités
+export const GET = requirePermission('notifications.read', handleGET);
+export const POST = requirePermission('notifications.create', handlePOST);

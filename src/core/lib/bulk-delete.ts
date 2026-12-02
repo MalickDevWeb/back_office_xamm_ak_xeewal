@@ -45,7 +45,7 @@ export async function handleBulkDelete(req: NextRequest, modelName: PrismaModelN
 
     if (result.success && result.deleted > 0) {
       await AuditService.log({
-        actorId: (req as any)?.user?.id || (req as any)?.user?.email || 'Admin',
+        actorId: req.headers.get('x-user-id') || (req as any)?.user?.id || (req as any)?.user?.email || 'Admin',
         actorName: (req as any)?.user?.name,
         actorEmail: (req as any)?.user?.email,
         action: `BULK_DELETE_${modelName.toUpperCase()}`,
@@ -75,7 +75,7 @@ export async function handleDeleteAll(req: NextRequest, modelName: PrismaModelNa
 
   if (result.success && result.deleted > 0) {
     await AuditService.log({
-      actorId: (req as any)?.user?.id || (req as any)?.user?.email || 'Admin',
+      actorId: req.headers.get('x-user-id') || (req as any)?.user?.id || (req as any)?.user?.email || 'Admin',
       actorName: (req as any)?.user?.name,
       actorEmail: (req as any)?.user?.email,
       action: `DELETE_ALL_${modelName.toUpperCase()}`,
