@@ -1,4 +1,5 @@
 export const runtime = 'nodejs';
+import { allowedStatusesFor } from '@/core/lib/public-visibility';
 export const dynamic = 'force-dynamic';
 import { validateInput, validationErrorResponse, ActiviteSchema } from '../../../../core/lib/validation';
 import { NextResponse } from 'next/server';
@@ -6,9 +7,14 @@ import { prisma } from '../../../../core/lib/prisma';
 import { requirePermission } from '../../../../core/security/permission.guard';
 
 // Lecture publique : contenu affiché sur le site (les écritures restent réservées aux admins)
-export const GET = async () => {
+export const GET = async (req: Request) => {
   try {
-    const activites = await prisma.activite.findMany({ orderBy: { date: 'desc' } });
+    // Site public : seuls les statuts choisis par l'admin (par défaut : Publié) ; l'admin voit tout
+    const allowed = await allowedStatusesFor(req, 'activites');
+    const activites = await prisma.activite.findMany({
+      where: allowed ? { statut: { in: allowed } } : undefined,
+      orderBy: { date: 'desc' },
+    });
     return NextResponse.json({ success: true, data: activites, total: activites.length });
   } catch (error) {
     console.error('GET /activites error:', error);

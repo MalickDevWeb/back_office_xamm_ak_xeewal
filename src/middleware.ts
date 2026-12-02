@@ -44,6 +44,7 @@ const PUBLIC_RULES: Rule[] = [
   ['GET', p('/centres-vote')],
   ['GET', p('/evenements')],
   ['GET', p('/evenements/visibility')], // statuts d'événements visibles sur le site
+  ['GET', p('/visibility/[^/]+')], // statuts visibles sur le site, par module (activités, pôles, sondages…)
   ['GET', p('/adherents/[^/]+')], // vérification de carte : vue publique limitée (voir la route)
   // Cron (protégé par son propre secret)
   ['GET', p('/cron/process-notifications')],
