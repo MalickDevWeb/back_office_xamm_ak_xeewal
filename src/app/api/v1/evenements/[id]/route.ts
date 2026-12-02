@@ -3,6 +3,7 @@ import { validateInput, validationErrorResponse, EvenementSchema } from '../../.
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../../core/lib/prisma';
 import { requirePermission } from '../../../../../core/security/permission.guard';
+import { resolveEventStatus, withEffectiveStatus } from '@/core/lib/event-status';
 
 export const PUT = requirePermission('events.update', async (req: Request, { params }: { params: { id: string } }) => {
   try {
@@ -22,11 +23,16 @@ export const PUT = requirePermission('events.update', async (req: Request, { par
         heureFin: validation.data.heureFin,
         lieu: validation.data.lieu,
         categorie: validation.data.categorie,
-        statut: validation.data.statut
+        // Date modifiée → le statut suit (sauf Annulé / Brouillon choisis par l'admin)
+        statut: resolveEventStatus(validation.data.statut, {
+          date: validation.data.date,
+          heureDebut: validation.data.heureDebut,
+          heureFin: validation.data.heureFin,
+        })
       }
     });
 
-    return NextResponse.json({ success: true, data: updated });
+    return NextResponse.json({ success: true, data: withEffectiveStatus(updated) });
   } catch (error) {
     return NextResponse.json({ success: false, message: "Erreur lors de la mise à jour" }, { status: 500 });
   }
