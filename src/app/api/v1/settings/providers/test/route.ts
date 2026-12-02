@@ -1,6 +1,6 @@
 export const runtime = 'nodejs';
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/core/security/permission.guard';
+import { requireTechnicalSuperAdmin } from '@/core/security/rbac-guards';
 import { NotificationProviderFactory } from '@/features/notifications/factories/notification-provider.factory';
 import { MockSmsProvider } from '@/features/notifications/providers/sms/mock-sms.provider';
 
@@ -44,4 +44,4 @@ async function handlePOST(request: Request) {
   }
 }
 
-export const POST = requirePermission('settings.update', handlePOST);
+export const POST = requireTechnicalSuperAdmin(handlePOST);
