@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { ensurePermissionCatalog } from '@/core/security/permission-catalog';
 import { prisma } from '@/core/lib/prisma';
 import { RedisService } from '@/core/services/redis.service';
 import { requirePermission } from '@/core/security/permission.guard';
@@ -108,11 +109,36 @@ const PERMISSION_LABELS: Record<string, { label: string; description: string }> 
   'content.update':                 { label: 'Modifier un contenu',               description: 'Modifier une publication existante' },
   'content.delete':                 { label: 'Supprimer un contenu',              description: 'Supprimer une publication' },
   'content.publish':                { label: 'Publier/Dépublier',                 description: 'Gérer la visibilité de la publication' },
+  // Ajoutés avec le catalogue complet des permissions
+  'members.export': { label: 'Exporter les adhérents', description: 'Télécharger les badges et exports des adhérents' },
+  'commissions.read': { label: 'Consulter les commissions', description: 'Voir la liste des commissions' },
+  'commissions.create': { label: 'Créer une commission', description: 'Ajouter une commission de travail' },
+  'commissions.update': { label: 'Modifier une commission', description: 'Mettre à jour une commission' },
+  'commissions.delete': { label: 'Supprimer une commission', description: 'Supprimer une commission' },
+  'comptes_rendus.export': { label: 'Exporter les comptes rendus', description: 'Télécharger les comptes rendus' },
+  'agents_terrain.manage': { label: 'Gérer les agents terrain', description: 'Créer, activer, désactiver ou supprimer agents et super admins terrain' },
+  'groups.write': { label: 'Gérer les groupes', description: 'Créer et modifier les groupes' },
+  'finance.payments.read': { label: 'Consulter les paiements', description: 'Voir les paiements reçus' },
+  'finance.payments.create': { label: 'Enregistrer un paiement', description: 'Saisir un paiement' },
+  'finance.payments.confirm': { label: 'Confirmer un paiement', description: 'Valider un paiement manuel' },
+  'finance.payments.reject': { label: 'Rejeter un paiement', description: 'Refuser un paiement manuel' },
+  'finance.payments.cancel': { label: 'Annuler un paiement', description: 'Annuler un paiement' },
+  'finance.payments.refund': { label: 'Rembourser un paiement', description: 'Effectuer un remboursement' },
+  'finance.expenses.view': { label: 'Voir une dépense', description: 'Ouvrir le détail d’une dépense' },
+  'finance.expenses.submit': { label: 'Soumettre une dépense', description: 'Envoyer une dépense pour approbation' },
+  'finance.expenses.reject': { label: 'Rejeter une dépense', description: 'Refuser une dépense soumise' },
+  'finance.accounts.read': { label: 'Consulter les comptes', description: 'Voir les comptes financiers' },
+  'finance.accounts.write': { label: 'Gérer les comptes', description: 'Créer et modifier les comptes financiers' },
+  'finance.movements.read': { label: 'Consulter les mouvements', description: 'Voir les mouvements de trésorerie' },
+  'finance.providers.read': { label: 'Voir les moyens de paiement', description: 'Consulter Wave, Orange Money…' },
+  'finance.providers.write': { label: 'Configurer les moyens de paiement', description: 'Activer et paramétrer Wave, Orange Money…' },
 };
 
 // GET /api/v1/rbac/modules
 // Liste tous les modules et sous-modules avec leur état d'activation pour l'organisation
 async function handleGET(request: Request) {
+  // Le super admin n'appelle pas RbacService.can : on complète le catalogue ici aussi
+  await ensurePermissionCatalog();
   try {
     const { searchParams } = new URL(request.url);
     const organizationId = searchParams.get('organizationId') || 'DEFAULT_ORG';

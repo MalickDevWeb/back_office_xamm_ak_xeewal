@@ -1,4 +1,5 @@
 import { prisma } from '@/core/lib/prisma';
+import { ensurePermissionCatalog } from './permission-catalog';
 
 export class RbacService {
   /**
@@ -35,7 +36,9 @@ export class RbacService {
         return true;
       }
 
-      // 1. On cherche la permission en base
+      // 1. On cherche la permission en base (le catalogue est complété au premier appel :
+      //    voir permission-catalog.ts)
+      await ensurePermissionCatalog();
       const permission = await prisma.permission.findUnique({
         where: { slug: permissionSlug },
         include: { module: true }
