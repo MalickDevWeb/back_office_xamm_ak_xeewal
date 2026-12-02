@@ -43,8 +43,13 @@ export class WebhookService {
       return { success: false, message: `Provider ${providerUpper} non configuré ou désactivé pour cette organisation` };
     }
 
-    // 4. Déchiffrer le secret webhook et vérifier la signature HMAC
-    if (config.webhookSecretEncrypted) {
+    // 4. Déchiffrer le secret webhook et vérifier la signature HMAC.
+    //    SANS secret, on REFUSE : les fournisseurs (Wave, Orange Money) ne vérifient rien eux-mêmes
+    //    (bouchons), donc n'importe qui aurait pu confirmer un paiement avec une fausse requête.
+    if (!config.webhookSecretEncrypted) {
+      return { success: false, message: 'Secret webhook non configuré pour ce fournisseur : webhook refusé' };
+    }
+    {
       const decrypted = CryptoUtil.decryptConfig(config.webhookSecretEncrypted);
       const webhookSecret: string = typeof decrypted === 'string' ? decrypted : decrypted?.secret;
 
