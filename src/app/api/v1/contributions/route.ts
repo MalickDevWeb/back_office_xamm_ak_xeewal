@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requirePermission } from '../../../../core/security/permission.guard';
 import { prisma } from '../../../../core/lib/prisma';
+import { isRealDate, invalidDateMessage } from '@/core/lib/strict-date';
 
 async function getContributionsHandler(request: Request) {
   try {
@@ -67,6 +68,9 @@ async function createContributionHandler(request: Request) {
 
     if (!memberId || !contributionTypeId || !expectedAmount || expectedAmount <= 0) {
       return NextResponse.json({ success: false, message: 'memberId, contributionTypeId et expectedAmount sont requis' }, { status: 400 });
+    }
+    if (dueDate && !isRealDate(dueDate)) {
+      return NextResponse.json({ success: false, message: invalidDateMessage(dueDate, "Date d'échéance") }, { status: 400 });
     }
 
     const contribution = await prisma.contribution.create({

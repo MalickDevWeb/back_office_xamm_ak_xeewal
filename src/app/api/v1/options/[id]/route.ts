@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../../core/lib/prisma';
 import { withAuth } from '../../../../../core/middlewares/authGuard';
+import { checkOptionPermission } from '@/core/security/option-permissions';
 
 
 // DELETE /api/v1/options/[id] - Delete an option (admin only)
 export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
   return withAuth(request, async (req: NextRequest) => {
+    const denied = await checkOptionPermission(request, 'manage');
+    if (denied) return denied;
     try {
       const { id } = params;
 
@@ -24,6 +27,8 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
 // PUT /api/v1/options/[id] - Update an option (admin only)
 export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
   return withAuth(request, async (req: NextRequest) => {
+    const denied = await checkOptionPermission(request, 'manage');
+    if (denied) return denied;
     try {
       const { id } = params;
       const { label, ordre, actif } = await req.json();

@@ -38,7 +38,8 @@ export const POST = requirePermission('settings.update', async (req: Request) =>
     if (!validation.success) {
       return validationErrorResponse(validation.error);
     }
-    const keys = Object.keys(body).filter((key) => !isSensitiveKey(key));
+    // EVENTS_PUBLIC_STATUSES : réglé uniquement depuis la console du super administrateur
+    const keys = Object.keys(body).filter((key) => !isSensitiveKey(key) && key !== 'EVENTS_PUBLIC_STATUSES');
 
     for (const key of keys) {
       await prisma.settings.upsert({
