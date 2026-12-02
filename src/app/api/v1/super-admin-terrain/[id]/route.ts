@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '../../../../../core/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { requireAnyPermission } from '@/core/security/require-any-permission';
+import { toLocalSenegalPhone } from '@/core/lib/phone';
 
 export async function PUT(req: Request, { params }: { params: { id: string } }) {
   const denied = await requireAnyPermission(req, ['agents_terrain.manage']);
@@ -14,10 +15,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     if (data.prenom) updateData.prenom = data.prenom.trim();
     if (data.nom) updateData.nom = data.nom.trim();
     if (data.telephone) {
-      let telephone = data.telephone.trim().replace(/[\s\-]/g, '');
-      if (telephone.startsWith('+221')) {
-        telephone = telephone.substring(4);
-      }
+      const telephone = toLocalSenegalPhone(data.telephone);
       const existing = await prisma.superAdminTerrain.findFirst({
         where: { telephone, NOT: { id: params.id } }
       });

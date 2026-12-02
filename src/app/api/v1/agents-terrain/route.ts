@@ -5,6 +5,7 @@ import { validateInput, validationErrorResponse, AgentTerrainSchema } from '../.
 import bcrypt from 'bcryptjs';
 import { requireAnyPermission } from '@/core/security/require-any-permission';
 import { getRequestIdentity } from '@/core/security/request-identity';
+import { toLocalSenegalPhone } from '@/core/lib/phone';
 
 // GET: Liste des agents terrain (pour l'admin)
 export async function GET(req: Request) {
@@ -47,10 +48,7 @@ export async function POST(req: Request) {
     }
 
     // Vérifier si le téléphone existe déjà
-    let telephone = data.telephone.trim().replace(/[\s\-]/g, '');
-    if (telephone.startsWith('+221')) {
-      telephone = telephone.substring(4);
-    }
+    const telephone = toLocalSenegalPhone(data.telephone);
     const existing = await prisma.agentTerrain.findUnique({
       where: { telephone }
     });

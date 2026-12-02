@@ -1,9 +1,16 @@
 import { z } from 'zod';
 import { NextResponse } from 'next/server';
+import { toLocalSenegalPhone } from './phone';
 
 // Regex téléphone sénégalais : accepte 70/75/76/77/78 avec ou sans +221, avec ou sans espaces/tirets
 const SENEGAL_PHONE_REGEX = /^(\+221[\s\-]?)?[7][045678][\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}$/;
 const PHONE_ERROR = 'Numéro sénégalais invalide (70, 74, 75, 76, 77 ou 78 XXXXXXX)';
+
+/** Téléphone des agents / admins terrain : tolère +221, 00221, espaces, points, tirets… (ramené à 9 chiffres). */
+const terrainPhone = z.preprocess(
+  (v) => (typeof v === 'string' ? toLocalSenegalPhone(v) : v),
+  z.string().regex(/^7[045678]\d{7}$/, PHONE_ERROR),
+);
 
 export const LoginSchema = z.object({
   email: z.string().email('Email invalide'),
@@ -166,13 +173,13 @@ export type PoleInput = z.infer<typeof PoleSchema>;
 export const AgentTerrainSchema = z.object({
   prenom: z.string().min(1, 'Prénom requis').max(100),
   nom: z.string().min(1, 'Nom requis').max(100),
-  telephone: z.string().regex(SENEGAL_PHONE_REGEX, PHONE_ERROR),
+  telephone: terrainPhone,
   password: z.string().min(6, 'Mot de passe: minimum 6 caractères'),
 });
 export type AgentTerrainInput = z.infer<typeof AgentTerrainSchema>;
 
 export const AgentTerrainLoginSchema = z.object({
-  telephone: z.string().regex(SENEGAL_PHONE_REGEX, PHONE_ERROR),
+  telephone: terrainPhone,
   password: z.string().min(1, 'Mot de passe requis'),
 });
 export type AgentTerrainLoginInput = z.infer<typeof AgentTerrainLoginSchema>;
@@ -180,14 +187,14 @@ export type AgentTerrainLoginInput = z.infer<typeof AgentTerrainLoginSchema>;
 export const SuperAdminTerrainSchema = z.object({
   prenom: z.string().min(1, 'Prénom requis').max(100),
   nom: z.string().min(1, 'Nom requis').max(100),
-  telephone: z.string().regex(SENEGAL_PHONE_REGEX, PHONE_ERROR),
+  telephone: terrainPhone,
   password: z.string().min(6, 'Mot de passe: minimum 6 caractères'),
   actif: z.boolean().optional(),
 });
 export type SuperAdminTerrainInput = z.infer<typeof SuperAdminTerrainSchema>;
 
 export const SuperAdminTerrainLoginSchema = z.object({
-  telephone: z.string().regex(SENEGAL_PHONE_REGEX, PHONE_ERROR),
+  telephone: terrainPhone,
   password: z.string().min(1, 'Mot de passe requis'),
 });
 export type SuperAdminTerrainLoginInput = z.infer<typeof SuperAdminTerrainLoginSchema>;
