@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requirePermission } from '../../../../../core/security/permission.guard';
 import { prisma } from '../../../../../core/lib/prisma';
 import { ContributionPayment } from '@prisma/client';
+import { isRealDate, invalidDateMessage } from '@/core/lib/strict-date';
 
 // GET /api/v1/contributions/[id]
 async function getContributionHandler(request: Request, { params }: { params: { id: string } }) {
@@ -64,7 +65,12 @@ async function updateContributionHandler(request: Request, { params }: { params:
 
     const allowedFields: Record<string, any> = {};
     if (body.expectedAmount !== undefined) allowedFields.expectedAmount = Math.round(body.expectedAmount);
-    if (body.dueDate !== undefined) allowedFields.dueDate = body.dueDate ? new Date(body.dueDate) : null;
+    if (body.dueDate !== undefined) {
+      if (body.dueDate && !isRealDate(body.dueDate)) {
+        return NextResponse.json({ success: false, message: invalidDateMessage(body.dueDate, "Date d'échéance") }, { status: 400 });
+      }
+      allowedFields.dueDate = body.dueDate ? new Date(body.dueDate) : null;
+    }
     if (body.notes !== undefined) allowedFields.notes = body.notes;
 
     const updated = await prisma.contribution.update({

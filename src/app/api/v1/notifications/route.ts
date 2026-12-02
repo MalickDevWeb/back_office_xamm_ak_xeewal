@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { NotificationService } from '@/features/notifications/services/notification.service';
 import { requirePermission } from '@/core/security/permission.guard';
+import { isRealDate, invalidDateMessage } from '@/core/lib/strict-date';
 
 const notificationService = new NotificationService();
 const DEFAULT_ORG_ID = 'DEFAULT_ORG'; 
@@ -41,6 +42,10 @@ async function handlePOST(request: Request) {
     const ALLOWED_CHANNELS = ['IN_APP', 'PUSH', 'EMAIL', 'SMS', 'WHATSAPP'];
     const requested: string[] = Array.isArray(body.channels) ? body.channels.map((c: any) => String(c).toUpperCase()) : [];
     const channels = Array.from(new Set(['IN_APP', ...requested.filter((c) => ALLOWED_CHANNELS.includes(c))]));
+
+    if (body.scheduledAt && !isRealDate(body.scheduledAt)) {
+      return NextResponse.json({ success: false, message: invalidDateMessage(body.scheduledAt, "Date d'envoi programmée") }, { status: 400 });
+    }
 
     const notification = await notificationService.createNotification(organizationId, {
       title: body.title,
