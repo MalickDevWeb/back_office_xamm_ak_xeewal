@@ -99,7 +99,7 @@ export const SondageSchema = z.object({
 });
 
 export const OptionSchema = z.object({
-  type: z.string().min(1, 'Type requis').max(50),
+  type: z.string().min(1, 'Type requis').max(50).regex(/^[a-z_]+$/, 'Type invalide'),
   value: z.string().min(1, 'Value requise').max(100),
   label: z.string().min(1, 'Label requis').max(100),
   ordre: z.number().int().min(0).optional(),
@@ -118,7 +118,8 @@ export const EvenementSchema = z.object({
   heureDebut: z.string().regex(/^([01]?\d|2[0-3]):([0-5]\d)$/, 'Heure invalide (HH:MM)').optional().nullable(),
   heureFin: z.string().regex(/^([01]?\d|2[0-3]):([0-5]\d)$/, 'Heure invalide (HH:MM)').optional().nullable(),
   lieu: z.string().max(200).optional().nullable(),
-  categorie: z.enum(['Causerie', 'Rencontre', 'Formation', 'Sport', 'Culture', 'Autre']).optional().nullable(),
+  // Catégories gérées dans « Quartiers & Catégories » (type categorie_evenement) : plus de liste figée
+  categorie: z.string().trim().max(60).optional().nullable(),
   imageUrl: z.string().url().optional().nullable(),
   statut: z.enum(['BROUILLON', 'A_VENIR', 'EN_COURS', 'TERMINE', 'ANNULE']).optional(),
 });
