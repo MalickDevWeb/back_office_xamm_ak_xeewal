@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { GroupService } from '@/features/groups/services/group.service';
+import { requireAnyPermission } from '@/core/security/require-any-permission';
 
 const groupService = new GroupService();
 const DEFAULT_ORG_ID = 'DEFAULT_ORG'; // Simulation multi-tenant
@@ -8,6 +9,8 @@ export async function GET(
   request: Request,
   { params }: { params: { id: string } }
 ) {
+  const denied = await requireAnyPermission(request, ['groups.read']);
+  if (denied) return denied;
   try {
     const { searchParams } = new URL(request.url);
     const organizationId = searchParams.get('organizationId') || DEFAULT_ORG_ID;
@@ -30,6 +33,8 @@ export async function POST(
   request: Request,
   { params }: { params: { id: string } }
 ) {
+  const denied = await requireAnyPermission(request, ['groups.assign', 'groups.write']);
+  if (denied) return denied;
   try {
     const body = await request.json();
     const organizationId = body.organizationId || DEFAULT_ORG_ID;

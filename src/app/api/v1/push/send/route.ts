@@ -4,6 +4,7 @@ import { config as envConfig } from '@/core/lib/env';
 import { prisma } from '../../../../../core/lib/prisma';
 import { getCorsHeaders } from '../../../../../core/lib/cors';
 import webpush from 'web-push';
+import { requireAnyPermission } from '@/core/security/require-any-permission';
 
 // Configurer web-push avec les clés VAPID depuis les variables d'environnement
 if (envConfig.vapidPublicKey && envConfig.vapidPrivateKey) {
@@ -25,6 +26,8 @@ export async function OPTIONS(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAnyPermission(req, ['notifications.create', 'events.create', 'events.update', 'activities.create', 'activities.update', 'content.update']);
+  if (denied) return denied;
   const corsHeaders = getCorsHeaders(req);
   try {
     const { title, body, icon, url } = await req.json();

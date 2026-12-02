@@ -3,11 +3,18 @@ import { NextResponse } from 'next/server';
 import { prisma } from '../../../../core/lib/prisma';
 import { validateInput, validationErrorResponse, AgentTerrainSchema } from '../../../../core/lib/validation';
 import bcrypt from 'bcryptjs';
+import { requireAnyPermission } from '@/core/security/require-any-permission';
+import { getRequestIdentity } from '@/core/security/request-identity';
 
 // GET: Liste des agents terrain (pour l'admin)
 export async function GET(req: Request) {
+  const denied = await requireAnyPermission(req, ['agents_terrain.read', 'agents_terrain.manage'], { allowRoles: ['SUPER_ADMIN_TERRAIN'] });
+  if (denied) return denied;
   try {
+    // Un super admin terrain ne voit que SES agents ; un admin autorisé les voit tous
+    const me = getRequestIdentity(req);
     const agents = await prisma.agentTerrain.findMany({
+      where: me.role === 'SUPER_ADMIN_TERRAIN' ? { createdById: me.id } : undefined,
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
@@ -30,6 +37,8 @@ export async function GET(req: Request) {
 
 // POST: Créer un agent terrain (par l'admin)
 export async function POST(req: Request) {
+  const denied = await requireAnyPermission(req, ['agents_terrain.manage'], { allowRoles: ['SUPER_ADMIN_TERRAIN'] });
+  if (denied) return denied;
   try {
     const data = await req.json();
     const validation = validateInput(AgentTerrainSchema, data);
@@ -61,7 +70,8 @@ export async function POST(req: Request) {
         nom: data.nom.trim(),
         telephone: telephone,
         password: hashedPassword,
-        createdById: data.createdById || null,
+        // Créateur imposé par le serveur pour un super admin terrain (avant : choisi par le navigateur)
+        createdById: getRequestIdentity(req).role === 'SUPER_ADMIN_TERRAIN' ? getRequestIdentity(req).id : (data.createdById || null),
       }
     });
 

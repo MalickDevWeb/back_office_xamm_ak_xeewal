@@ -2,8 +2,11 @@ export const runtime = 'nodejs';
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../../core/lib/prisma';
 import { withAuth } from '../../../../../core/middlewares/authGuard';
+import { requireAnyPermission } from '@/core/security/require-any-permission';
 
 export async function PUT(req: Request, { params }: { params: { id: string } }) {
+  const denied = await requireAnyPermission(req, ['messages.update']);
+  if (denied) return denied;
   // Optionnel: Vous pouvez décommenter withAuth pour protéger explicitement au niveau Node 
   // (le middleware Edge s'en charge déjà, mais au cas où).
   try {
@@ -19,6 +22,8 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
 }
 
 export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+  const denied = await requireAnyPermission(req, ['messages.delete']);
+  if (denied) return denied;
   try {
     await (prisma.message as any).delete({
       where: { id: params.id }

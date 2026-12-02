@@ -2,8 +2,11 @@ export const runtime = 'nodejs';
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../../core/lib/prisma';
 import bcrypt from 'bcryptjs';
+import { requireAnyPermission } from '@/core/security/require-any-permission';
 
 export async function PUT(req: Request, { params }: { params: { id: string } }) {
+  const denied = await requireAnyPermission(req, ['agents_terrain.manage']);
+  if (denied) return denied;
   try {
     const data = await req.json();
     const updateData: any = {};
@@ -50,6 +53,8 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
 }
 
 export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+  const denied = await requireAnyPermission(req, ['agents_terrain.manage']);
+  if (denied) return denied;
   try {
     await prisma.superAdminTerrain.delete({
       where: { id: params.id }

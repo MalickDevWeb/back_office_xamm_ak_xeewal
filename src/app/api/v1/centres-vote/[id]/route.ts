@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../../core/lib/prisma';
+import { requireAnyPermission } from '@/core/security/require-any-permission';
 
 export const runtime = 'nodejs';
 
@@ -8,6 +9,8 @@ export async function PUT(
   request: Request,
   { params }: { params: { id: string } }
 ) {
+  const denied = await requireAnyPermission(request, ['settings.update']);
+  if (denied) return denied;
   try {
     const body = await request.json();
     const { nom, bureaux, zone } = body;
@@ -37,6 +40,8 @@ export async function DELETE(
   request: Request,
   { params }: { params: { id: string } }
 ) {
+  const denied = await requireAnyPermission(request, ['settings.update']);
+  if (denied) return denied;
   try {
     await prisma.centreVote.delete({
       where: { id: params.id }
