@@ -23,7 +23,9 @@ export const POST = requirePermission('activities.create', async (req: Request) 
     if (!validation.success) {
       return validationErrorResponse(validation.error);
     }
-    const newAct = await prisma.activite.create({ data });
+    // Données validées uniquement (champs inconnus ignorés) ; sans date : aujourd'hui
+    const v = validation.data as any;
+    const newAct = await prisma.activite.create({ data: { ...v, date: v.date ? new Date(v.date) : new Date() } });
     return NextResponse.json({ success: true, data: newAct }, { status: 201 });
   } catch (error: any) {
     console.error('POST /activites error:', error);

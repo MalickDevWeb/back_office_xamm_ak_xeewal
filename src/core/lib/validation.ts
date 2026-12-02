@@ -191,8 +191,26 @@ export const SuperAdminTerrainLoginSchema = z.object({
 });
 export type SuperAdminTerrainLoginInput = z.infer<typeof SuperAdminTerrainLoginSchema>;
 
+/**
+ * Les formulaires envoient "" pour un champ optionnel laissé vide (heure, catégorie « Général »,
+ * URL d'image…). Pour un champ OPTIONNEL, "" signifie « non renseigné » : on le remplace par null
+ * (si le champ accepte null) ou on le retire. Les champs obligatoires ne sont pas touchés.
+ */
+function normalizeEmptyOptionals(schema: unknown, data: unknown): unknown {
+  const shape = (schema as any)?.shape;
+  if (!shape || !data || typeof data !== 'object' || Array.isArray(data)) return data;
+  const out: Record<string, unknown> = { ...(data as Record<string, unknown>) };
+  for (const [key, value] of Object.entries(out)) {
+    if (typeof value !== 'string' || value.trim() !== '' || !shape[key]) continue;
+    const field = shape[key];
+    if (field.safeParse(null).success) out[key] = null;
+    else if (field.safeParse(undefined).success) delete out[key];
+  }
+  return out;
+}
+
 export function validateInput<T>(schema: z.ZodSchema<T>, data: unknown): { success: true; data: T } | { success: false; error: string } {
-  const result = schema.safeParse(data);
+  const result = schema.safeParse(normalizeEmptyOptionals(schema, data));
   if (result.success) {
     return { success: true, data: result.data };
   }
