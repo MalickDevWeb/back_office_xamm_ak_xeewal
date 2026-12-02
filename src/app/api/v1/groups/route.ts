@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { GroupService } from '@/features/groups/services/group.service';
 import { requirePermission } from '../../../../core/security/permission.guard';
+import { requireAnyPermission } from '@/core/security/require-any-permission';
 
 const groupService = new GroupService();
 const DEFAULT_ORG_ID = 'DEFAULT_ORG'; // Simulation du multi-tenant pour le MVP
@@ -55,5 +56,9 @@ async function createGroupHandler(request: Request) {
   }
 }
 
-export const GET = requirePermission('groups.read', getGroupsHandler);
+// Lecture des groupes : gestion des groupes, ou choix des destinataires d'une notification.
+export const GET = async (req: Request) => {
+  const denied = await requireAnyPermission(req, ['groups.read', 'notifications.create', 'notifications.read']);
+  return denied ?? getGroupsHandler(req);
+};
 export const POST = requirePermission('groups.write', createGroupHandler);
