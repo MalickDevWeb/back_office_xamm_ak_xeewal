@@ -1,7 +1,16 @@
 import crypto from 'crypto';
 
-// Utilise une clé de 32 caractères pour AES-256
-const SECRET_KEY = process.env.CRYPTO_SECRET_KEY || 'default_secret_key_needs_to_be_32_bytes_long'; 
+// Clé AES-256 (32 caractères minimum) : à définir dans CRYPTO_SECRET_KEY.
+// La valeur par défaut est conservée UNIQUEMENT pour pouvoir relire les données déjà chiffrées avec elle ;
+// elle est publique (dans le code) : définissez CRYPTO_SECRET_KEY en production.
+const DEFAULT_KEY = 'default_secret_key_needs_to_be_32_bytes_long';
+const SECRET_KEY = process.env.CRYPTO_SECRET_KEY || DEFAULT_KEY;
+if (!process.env.CRYPTO_SECRET_KEY && process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build') {
+  console.warn('⚠️ [CryptoUtil] CRYPTO_SECRET_KEY non défini : les identifiants des fournisseurs sont chiffrés avec une clé par défaut PUBLIQUE.');
+}
+if (process.env.CRYPTO_SECRET_KEY && process.env.CRYPTO_SECRET_KEY.length < 32) {
+  console.warn('⚠️ [CryptoUtil] CRYPTO_SECRET_KEY doit faire au moins 32 caractères.');
+}
 const ALGORITHM = 'aes-256-gcm';
 
 export class CryptoUtil {
