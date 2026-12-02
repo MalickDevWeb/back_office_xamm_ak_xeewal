@@ -6,6 +6,7 @@ import { prisma } from '../../../../../core/lib/prisma';
 import { validateInput, validationErrorResponse, SuperAdminTerrainLoginSchema } from '../../../../../core/lib/validation';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { toLocalSenegalPhone } from '@/core/lib/phone';
 
 async function handlePost(req: Request) {
   try {
@@ -15,10 +16,7 @@ async function handlePost(req: Request) {
       return validationErrorResponse(validation.error);
     }
 
-    let telephone = data.telephone.trim().replace(/[\s\-]/g, '');
-    if (telephone.startsWith('+221')) {
-      telephone = telephone.substring(4);
-    }
+    const telephone = toLocalSenegalPhone(data.telephone);
     const admin = await prisma.superAdminTerrain.findUnique({
       where: { telephone }
     });

@@ -4,6 +4,7 @@ import { prisma } from '../../../../core/lib/prisma';
 import { validateInput, validationErrorResponse, SuperAdminTerrainSchema } from '../../../../core/lib/validation';
 import bcrypt from 'bcryptjs';
 import { requireAnyPermission } from '@/core/security/require-any-permission';
+import { toLocalSenegalPhone } from '@/core/lib/phone';
 
 export async function GET(req: Request) {
   const denied = await requireAnyPermission(req, ['agents_terrain.read', 'agents_terrain.manage']);
@@ -38,10 +39,7 @@ export async function POST(req: Request) {
       return validationErrorResponse(validation.error);
     }
 
-    let telephone = data.telephone.trim().replace(/[\s\-]/g, '');
-    if (telephone.startsWith('+221')) {
-      telephone = telephone.substring(4);
-    }
+    const telephone = toLocalSenegalPhone(data.telephone);
     const existing = await prisma.superAdminTerrain.findUnique({
       where: { telephone }
     });
