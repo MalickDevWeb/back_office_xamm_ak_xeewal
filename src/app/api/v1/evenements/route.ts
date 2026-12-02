@@ -3,6 +3,8 @@ import { validateInput, validationErrorResponse, EvenementSchema } from '../../.
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../core/lib/prisma';
 import { requirePermission } from '../../../../core/security/permission.guard';
+import { getRequestIdentity } from '@/core/security/request-identity';
+import { getPublicEventStatuses } from '@/core/lib/event-visibility';
 
 // Lecture publique : contenu affiché sur le site (les écritures restent réservées aux admins)
 export const GET = async (req: Request) => {
@@ -14,6 +16,17 @@ export const GET = async (req: Request) => {
 
     const statut = searchParams.get('statut');
     if (statut) where.statut = statut;
+
+    // Site public : seuls les statuts autorisés par le super administrateur sont visibles
+    // (les administrateurs voient tout, y compris les brouillons)
+    // « ?public=1 » : le site public demande toujours la vue visiteur, même si un admin est connecté
+    if (searchParams.get('public') === '1' || !getRequestIdentity(req).isAdmin) {
+      const allowed = await getPublicEventStatuses();
+      if (statut && !allowed.includes(statut)) {
+        return NextResponse.json({ success: true, data: [], total: 0 });
+      }
+      if (!statut) where.statut = { in: allowed };
+    }
 
     const categorie = searchParams.get('categorie');
     if (categorie) where.categorie = categorie;

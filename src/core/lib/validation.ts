@@ -120,7 +120,7 @@ export const EvenementSchema = z.object({
   lieu: z.string().max(200).optional().nullable(),
   categorie: z.enum(['Causerie', 'Rencontre', 'Formation', 'Sport', 'Culture', 'Autre']).optional().nullable(),
   imageUrl: z.string().url().optional().nullable(),
-  statut: z.enum(['A_VENIR', 'EN_COURS', 'TERMINE', 'ANNULE']).optional(),
+  statut: z.enum(['BROUILLON', 'A_VENIR', 'EN_COURS', 'TERMINE', 'ANNULE']).optional(),
 });
 
 export const SettingsSchema = z.object({
