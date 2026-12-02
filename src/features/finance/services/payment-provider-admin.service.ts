@@ -201,6 +201,12 @@ export class PaymentProviderAdminService {
       throw new Error(`Configurez les credentials de ${validProvider} avant de l'activer.`);
     }
 
+    // Sans secret webhook, les confirmations de paiement sont refusées (voir WebhookService) :
+    // activer le moyen de paiement ne servirait à rien, les paiements resteraient « en attente ».
+    if (validProvider !== 'MANUAL' && !config.webhookSecretEncrypted) {
+      throw new Error(`Renseignez le secret webhook de ${validProvider} avant de l'activer : sans lui, aucun paiement ne peut être confirmé.`);
+    }
+
     if (config.enabled) {
       return { provider: validProvider, enabled: true, message: 'Provider déjà activé' };
     }
