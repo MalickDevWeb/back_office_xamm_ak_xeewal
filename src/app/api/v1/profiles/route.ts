@@ -2,12 +2,15 @@ export const runtime = 'nodejs';
 import { NextRequest, NextResponse } from 'next/server';
 import { getCorsHeaders } from '@/core/lib/cors';
 import { ProfileService } from '@/features/profiles/services/profile.service';
+import { requirePermission } from '@/core/security/permission.guard';
+import { getRequestIdentity } from '@/core/security/request-identity';
+import { forbidden, isReservedName, isSuperAdmin, checkCanGrant, checkCanAssign, getGrantsOf } from '@/core/security/rbac-guards';
 
 export async function OPTIONS(req: NextRequest) {
   return new NextResponse(null, { status: 204, headers: getCorsHeaders(req) });
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const corsHeaders = getCorsHeaders(req);
   try {
     const profiles = await ProfileService.getAllProfiles();
@@ -23,7 +26,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const corsHeaders = getCorsHeaders(req);
   try {
     const body = await req.json();
@@ -33,6 +36,13 @@ export async function POST(req: NextRequest) {
         { success: false, message: 'Le nom du profil est obligatoire' },
         { status: 400, headers: corsHeaders }
       );
+    }
+
+    {
+      const meId = getRequestIdentity(req).id;
+      if (isReservedName(body.name) && !(await isSuperAdmin(meId))) return forbidden('Ce nom de profil est réservé au super administrateur.');
+      const grantError = await checkCanGrant(meId, body.permissions);
+      if (grantError) return forbidden(grantError);
     }
 
     const profile = await ProfileService.createProfile({
@@ -52,3 +62,7 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+// Contrôle d'accès : lecture = settings.read, modification = rbac.manage
+export const GET = requirePermission('settings.read', handleGET);
+export const POST = requirePermission('rbac.manage', handlePOST);

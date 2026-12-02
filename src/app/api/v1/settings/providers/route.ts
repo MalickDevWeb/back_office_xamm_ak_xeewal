@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { PaymentProviderAdminService } from '@/features/finance/services/payment-provider-admin.service';
+import { requirePermission } from '@/core/security/permission.guard';
 
 const DEFAULT_ORG_ID = 'DEFAULT_ORG';
 
 // GET: Récupère la liste des providers configurés (sans les clés sensibles pour des raisons de sécurité)
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   try {
     const organizationId = request.headers.get('x-organization-id') || DEFAULT_ORG_ID;
     const providers = await PaymentProviderAdminService.listProviders(organizationId);
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
 }
 
 // POST: Ajouter ou Mettre à jour une configuration de provider
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   try {
     const body = await request.json();
     const organizationId = request.headers.get('x-organization-id') || DEFAULT_ORG_ID;
@@ -44,3 +45,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, message: error?.message || 'Erreur de sauvegarde' }, { status: 500 });
   }
 }
+
+// Lecture = settings.read, modification = settings.update (comme la page Paramètres)
+export const GET = requirePermission('settings.read', handleGET);
+export const POST = requirePermission('settings.update', handlePOST);

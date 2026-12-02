@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/core/lib/prisma';
 import { RedisService } from '@/core/services/redis.service';
+import { requirePermission } from '@/core/security/permission.guard';
+import { getRequestIdentity } from '@/core/security/request-identity';
+import { forbidden, isReservedName, isSuperAdmin, checkCanGrant, checkCanAssign, getGrantsOf } from '@/core/security/rbac-guards';
 
 const CACHE_TTL = 3600; // 1 heure
 
@@ -109,7 +112,7 @@ const PERMISSION_LABELS: Record<string, { label: string; description: string }> 
 
 // GET /api/v1/rbac/modules
 // Liste tous les modules et sous-modules avec leur état d'activation pour l'organisation
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const organizationId = searchParams.get('organizationId') || 'DEFAULT_ORG';
@@ -162,7 +165,7 @@ export async function GET(request: Request) {
 
 // POST /api/v1/rbac/modules
 // Active ou désactive un module pour une organisation (et invalide le cache)
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   try {
     const body = await request.json();
     const { moduleId, organizationId = 'DEFAULT_ORG', enabled } = body;
@@ -198,3 +201,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, message: error.message }, { status: 500 });
   }
 }
+
+// Contrôle d'accès : lecture = settings.read, modification = rbac.manage
+export const GET = requirePermission('settings.read', handleGET);
+export const POST = requirePermission('rbac.manage', handlePOST);

@@ -7,7 +7,7 @@ export async function OPTIONS(req: NextRequest) {
   return new NextResponse(null, { status: 204, headers: getCorsHeaders(req) });
 }
 
-export async function GET(
+async function handleGET(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
@@ -29,6 +29,9 @@ export async function GET(
 import { AuditService } from '@/features/finance/services/audit.service';
 import { verify } from 'jsonwebtoken';
 import { config as envConfig } from '@/core/lib/env';
+import { requirePermission } from '@/core/security/permission.guard';
+import { getRequestIdentity } from '@/core/security/request-identity';
+import { forbidden, isReservedName, isSuperAdmin, checkCanGrant, checkCanAssign, getGrantsOf } from '@/core/security/rbac-guards';
 
 function getCurrentUser(req: NextRequest): any {
   try {
@@ -41,7 +44,7 @@ function getCurrentUser(req: NextRequest): any {
   }
 }
 
-export async function PUT(
+async function handlePUT(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
@@ -50,6 +53,17 @@ export async function PUT(
     const body = await req.json();
     const currentUser = getCurrentUser(req);
     const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '127.0.0.1';
+
+    {
+      const meId = getRequestIdentity(req).id;
+      const current = await getGrantsOf(params.id);
+      const superAdmin = await isSuperAdmin(meId);
+      if ((current.isSystem || isReservedName(current.name) || isReservedName(body.name)) && !superAdmin) {
+        return forbidden('Seul un super administrateur peut modifier ce profil.');
+      }
+      const grantError = await checkCanGrant(meId, body.permissions);
+      if (grantError) return forbidden(grantError);
+    }
 
     const updated = await ProfileService.updateProfile(params.id, {
       name: body.name,
@@ -86,7 +100,7 @@ export async function PUT(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
@@ -94,6 +108,14 @@ export async function DELETE(
   try {
     const currentUser = getCurrentUser(req);
     const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '127.0.0.1';
+
+    {
+      const current = await getGrantsOf(params.id);
+      if (current.isSystem) return forbidden('Un profil système ne peut pas être supprimé.');
+      if (isReservedName(current.name) && !(await isSuperAdmin(getRequestIdentity(req).id))) {
+        return forbidden('Seul un super administrateur peut supprimer ce profil.');
+      }
+    }
 
     await ProfileService.deleteProfile(params.id);
 
@@ -120,3 +142,8 @@ export async function DELETE(
     );
   }
 }
+
+// Contrôle d'accès : lecture = settings.read, modification = rbac.manage
+export const GET = requirePermission('settings.read', handleGET);
+export const PUT = requirePermission('rbac.manage', handlePUT);
+export const DELETE = requirePermission('rbac.manage', handleDELETE);

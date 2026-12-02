@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/core/lib/prisma';
 import { RedisService } from '@/core/services/redis.service';
+import { requirePermission } from '@/core/security/permission.guard';
+import { getRequestIdentity } from '@/core/security/request-identity';
+import { forbidden, isReservedName, isSuperAdmin, checkCanGrant, checkCanAssign, getGrantsOf } from '@/core/security/rbac-guards';
 
 const CACHE_TTL = 3600; // 1 heure
 
 // GET /api/v1/rbac/roles
-export async function GET(request: Request) {
+async function handleGET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const organizationId = searchParams.get('organizationId') || 'DEFAULT_ORG';
@@ -57,7 +60,7 @@ export async function GET(request: Request) {
 }
 
 // POST /api/v1/rbac/roles
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   try {
     const body = await request.json();
     const { name, description, permissions, organizationId = 'DEFAULT_ORG' } = body;
@@ -65,6 +68,11 @@ export async function POST(request: Request) {
     if (!name) {
       return NextResponse.json({ success: false, message: 'Le nom du rôle est requis' }, { status: 400 });
     }
+
+    const meId = getRequestIdentity(request).id;
+    if (isReservedName(name) && !(await isSuperAdmin(meId))) return forbidden('Ce nom de rôle est réservé au super administrateur.');
+    const grantError = await checkCanGrant(meId, permissions);
+    if (grantError) return forbidden(grantError);
 
     // 1. Créer le rôle
     const role = await prisma.role.create({
@@ -99,3 +107,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, message: error.message }, { status: 500 });
   }
 }
+
+// Contrôle d'accès : lecture = settings.read, modification = rbac.manage
+export const GET = requirePermission('settings.read', handleGET);
+export const POST = requirePermission('rbac.manage', handlePOST);

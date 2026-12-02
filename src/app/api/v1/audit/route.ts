@@ -4,12 +4,13 @@ import { prisma } from '@/core/lib/prisma';
 import { getCorsHeaders } from '@/core/lib/cors';
 import { AuditService } from '@/features/finance/services/audit.service';
 import { getRequestIdentity } from '@/core/security/request-identity';
+import { requirePermission } from '@/core/security/permission.guard';
 
 export async function OPTIONS(req: NextRequest) {
   return new NextResponse(null, { status: 204, headers: getCorsHeaders(req) });
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const corsHeaders = getCorsHeaders(request);
   try {
     const { searchParams } = new URL(request.url);
@@ -105,7 +106,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const corsHeaders = getCorsHeaders(request);
   try {
     const body = await request.json();
@@ -139,3 +140,7 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+// Journal d'audit : lecture = settings.read (menu « Audit & Logs »), ajout manuel = settings.update
+export const GET = requirePermission('settings.read', handleGET);
+export const POST = requirePermission('settings.update', handlePOST);
