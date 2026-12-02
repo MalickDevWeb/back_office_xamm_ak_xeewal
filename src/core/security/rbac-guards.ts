@@ -76,3 +76,22 @@ export async function checkCanAssign(userId: string | null, roleOrProfileId: str
   }
   return checkCanGrant(userId, grants.slugs);
 }
+
+/**
+ * Réservé au super administrateur TECHNIQUE : compte AdminUser dont role === 'SUPER_ADMIN'
+ * (comptes de maintenance, masqués de la liste « Équipe » du client).
+ * Un administrateur client, même avec tous les droits (permissions '*', rôle système), est refusé.
+ * Utilisé pour les réglages sensibles et payants : fournisseurs Email / SMS / WhatsApp.
+ */
+export function requireTechnicalSuperAdmin<A extends any[]>(handler: (req: Request, ...args: A) => Promise<Response>) {
+  return async (req: Request, ...args: A): Promise<Response> => {
+    const headers = (req as any)?.headers;
+    const id = typeof headers?.get === 'function' ? headers.get('x-user-id') : null;
+    if (!id) return NextResponse.json({ success: false, message: 'Non authentifié' }, { status: 401 });
+    const user = await prisma.adminUser.findUnique({ where: { id }, select: { role: true, actif: true } }).catch(() => null);
+    if (!user || !user.actif || user.role !== 'SUPER_ADMIN') {
+      return forbidden('Réservé au super administrateur technique (console Maintenance).');
+    }
+    return handler(req, ...args);
+  };
+}

@@ -1,6 +1,6 @@
 export const runtime = 'nodejs';
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/core/security/permission.guard';
+import { requireTechnicalSuperAdmin } from '@/core/security/rbac-guards';
 import { getRequestIdentity } from '@/core/security/request-identity';
 import { NotificationConfigService, isNotificationProvider } from '@/features/notifications/services/notification-config.service';
 import { AuditService } from '@/features/finance/services/audit.service';
@@ -54,6 +54,6 @@ async function handlePOST(request: Request) {
   }
 }
 
-// Lecture = settings.read, modification = settings.update (comme la page Paramètres)
-export const GET = requirePermission('settings.read', handleGET);
-export const POST = requirePermission('settings.update', handlePOST);
+// Réservé au super administrateur technique (console /maintenance_sat) : le client n'y a pas accès
+export const GET = requireTechnicalSuperAdmin(handleGET);
+export const POST = requireTechnicalSuperAdmin(handlePOST);
