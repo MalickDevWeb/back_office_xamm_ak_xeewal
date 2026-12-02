@@ -1,6 +1,7 @@
 export const runtime = 'nodejs';
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../../core/lib/prisma';
+import { requireAnyPermission } from '@/core/security/require-any-permission';
 
 /**
  * Endpoint: GET /api/v1/besoins/search?contact=771234567
@@ -8,6 +9,8 @@ import { prisma } from '../../../../../core/lib/prisma';
  * Supports additional filters: quartier, localite, statut, urgence, dateFrom, dateTo, month, year
  */
 export async function GET(req: Request) {
+  const denied = await requireAnyPermission(req, ['besoins.read']);
+  if (denied) return denied;
   try {
     const url = new URL(req.url);
     const searchParams = url.searchParams;

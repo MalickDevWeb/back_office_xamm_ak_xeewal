@@ -3,8 +3,11 @@ import { NextResponse } from 'next/server';
 import { prisma } from '../../../../core/lib/prisma';
 import { validateInput, validationErrorResponse, SuperAdminTerrainSchema } from '../../../../core/lib/validation';
 import bcrypt from 'bcryptjs';
+import { requireAnyPermission } from '@/core/security/require-any-permission';
 
 export async function GET(req: Request) {
+  const denied = await requireAnyPermission(req, ['agents_terrain.read', 'agents_terrain.manage']);
+  if (denied) return denied;
   try {
     const admins = await prisma.superAdminTerrain.findMany({
       orderBy: { createdAt: 'desc' },
@@ -26,6 +29,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const denied = await requireAnyPermission(req, ['agents_terrain.manage']);
+  if (denied) return denied;
   try {
     const data = await req.json();
     const validation = validateInput(SuperAdminTerrainSchema, data);

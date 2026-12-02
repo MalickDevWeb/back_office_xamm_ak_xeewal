@@ -2,8 +2,11 @@ export const runtime = 'nodejs';
 import { validateInput, validationErrorResponse, MessageSchema } from '../../../../core/lib/validation';
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../core/lib/prisma';
+import { requireAnyPermission } from '@/core/security/require-any-permission';
 
 export async function GET(req: Request) {
+  const denied = await requireAnyPermission(req, ['messages.read']);
+  if (denied) return denied;
   try {
     const url = new URL(req.url);
     const searchParams = url.searchParams;

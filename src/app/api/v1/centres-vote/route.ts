@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../core/lib/prisma';
+import { requireAnyPermission } from '@/core/security/require-any-permission';
 
 export const runtime = 'nodejs';
 
@@ -18,6 +19,8 @@ export async function GET(request: Request) {
 
 // POST /api/v1/centres-vote
 export async function POST(request: Request) {
+  const denied = await requireAnyPermission(request, ['settings.update']);
+  if (denied) return denied;
   try {
     const body = await request.json();
     const { nom, bureaux, zone } = body;

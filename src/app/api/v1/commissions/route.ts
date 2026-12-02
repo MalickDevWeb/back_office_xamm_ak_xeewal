@@ -2,8 +2,11 @@ export const runtime = 'nodejs';
 import { validateInput, validationErrorResponse, CommissionSchema } from '../../../../core/lib/validation';
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../core/lib/prisma';
+import { requireAnyPermission } from '@/core/security/require-any-permission';
 
-export async function GET() {
+export async function GET(req: Request) {
+  const denied = await requireAnyPermission(req, ['commissions.read']);
+  if (denied) return denied;
   try {
     const commissions = await prisma.commission.findMany({ orderBy: { createdAt: 'asc' } });
     return NextResponse.json({ success: true, data: commissions, total: commissions.length });
@@ -13,6 +16,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const denied = await requireAnyPermission(req, ['commissions.create']);
+  if (denied) return denied;
   try {
     const data = await req.json();
     const validation = validateInput(CommissionSchema, data);
